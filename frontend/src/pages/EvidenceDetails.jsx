@@ -223,16 +223,26 @@ const EvidenceDetails = ({ user }) => {
                 </div>
               </div>
 
-              <div className="bg-gray-900/50 p-4 rounded-lg border border-gray-800">
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 border-b border-gray-800 pb-2">Geospatial Data</p>
+              <a 
+                href={evidence.latitude && evidence.longitude ? `https://www.google.com/maps/search/?api=1&query=${evidence.latitude},${evidence.longitude}` : '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block bg-gray-900/50 p-4 rounded-lg border border-gray-800 hover:border-primary-cyan/50 hover:bg-gray-800/50 transition-all cursor-pointer group"
+              >
+                <div className="flex justify-between items-center mb-3 border-b border-gray-800 pb-2">
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Geospatial Data</p>
+                  {evidence.latitude && (
+                    <svg className="w-4 h-4 text-gray-500 group-hover:text-primary-cyan transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                  )}
+                </div>
                 <div className="grid grid-cols-2 gap-y-3 gap-x-4">
                   <div>
                     <p className="text-[10px] text-gray-500 uppercase">Latitude</p>
-                    <p className="text-primary-cyan font-mono text-sm">{evidence.latitude?.toFixed(6) || 'N/A'}°</p>
+                    <p className="text-primary-cyan font-mono text-sm group-hover:underline">{evidence.latitude?.toFixed(6) || 'N/A'}°</p>
                   </div>
                   <div>
                     <p className="text-[10px] text-gray-500 uppercase">Longitude</p>
-                    <p className="text-primary-cyan font-mono text-sm">{evidence.longitude?.toFixed(6) || 'N/A'}°</p>
+                    <p className="text-primary-cyan font-mono text-sm group-hover:underline">{evidence.longitude?.toFixed(6) || 'N/A'}°</p>
                   </div>
                   <div>
                     <p className="text-[10px] text-gray-500 uppercase">Accuracy</p>
@@ -243,7 +253,7 @@ const EvidenceDetails = ({ user }) => {
                     <p className="text-gray-300 text-sm">{evidence.address || 'Unspecified location'}</p>
                   </div>
                 </div>
-              </div>
+              </a>
               
               <div className="bg-gray-900/50 p-3 rounded-lg border border-gray-800 flex justify-between items-center">
                 <div>

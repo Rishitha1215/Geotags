@@ -14,17 +14,27 @@ const Capture = () => {
   const [location, setLocation] = useState(null);
   const [locError, setLocError] = useState('');
   const [captureMode, setCaptureMode] = useState('upload'); // 'upload' or 'camera'
+  const [cameraMode, setCameraMode] = useState('photo'); // 'photo' or 'video'
+  const [isRecording, setIsRecording] = useState(false);
   const [cameraPermission, setCameraPermission] = useState(null);
   const webcamRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
   
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('Other');
+  // Removed manual title/description state
+  const [category, setCategory] = useState('Casual');
   const [severity, setSeverity] = useState('Low');
-  const [visibility, setVisibility] = useState('private');
+  const [visibility, setVisibility] = useState('public');
   const [locationPrivacy, setLocationPrivacy] = useState('exact');
   const [address, setAddress] = useState('');
   const [geocodeData, setGeocodeData] = useState(null);
+
+  // Auto-set visibility for casual events
+  useEffect(() => {
+    if (['College', 'Casual', 'Event'].includes(category)) {
+      setVisibility('public');
+    }
+  }, [category]);
 
   const [loading, setLoading] = useState(false);
   const [successData, setSuccessData] = useState(null);
@@ -51,40 +61,148 @@ const Capture = () => {
             setLocError('');
             toast.success('GPS coordinates extracted from video metadata!');
           } else {
-            toast.info('No GPS metadata found in video. Please use "Acquire Satellite Lock" below.');
+            toast.info('No GPS metadata found in video. Acquiring current location...');
+            getLocation();
           }
         } else {
-          const exifData = await exifr.gps(selectedFile);
-          if (exifData && exifData.latitude && exifData.longitude) {
-            setLocation({
-              lat: exifData.latitude,
-              lng: exifData.longitude,
-              acc: 5 // EXIF GPS is usually high accuracy
-            });
-            setLocError('');
-            toast.success('GPS coordinates extracted from photo EXIF!');
+          try {
+            const exifData = await exifr.gps(selectedFile);
+            if (exifData && exifData.latitude && exifData.longitude) {
+              setLocation({
+                lat: exifData.latitude,
+                lng: exifData.longitude,
+                acc: 5 // EXIF GPS is usually high accuracy
+              });
+              setLocError('');
+              toast.success('GPS coordinates extracted from photo EXIF!');
+            } else {
+              toast.info('No GPS metadata found in photo. Acquiring current location...');
+              getLocation();
+            }
+          } catch (exifErr) {
+            toast.info('Could not parse EXIF. Acquiring current location...');
+            getLocation();
           }
         }
       } catch (err) {
         console.error('Error reading metadata:', err);
+        getLocation();
       }
     }
   };
 
   const captureFromCamera = useCallback(() => {
-    const imageSrc = webcamRef.current.getScreenshot();
-    if (imageSrc) {
-      // Convert base64 to File object
-      fetch(imageSrc)
-        .then(res => res.blob())
-        .then(blob => {
-          const newFile = new File([blob], "capture.jpg", { type: "image/jpeg" });
-          setFile(newFile);
-          setPreview(imageSrc);
-          setCaptureMode('upload'); // Switch back to preview view
-        });
+    const video = webcamRef.current?.video;
+    if (!video) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+
+    // Draw video frame
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Draw Watermark Overlay
+    if (location) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.fillRect(20, canvas.height - 120, 500, 100);
+
+      ctx.fillStyle = '#00d4ff'; // primary-cyan
+      ctx.font = 'bold 18px monospace';
+      ctx.fillText(`GEO-VERIFIED EVIDENCE`, 40, canvas.height - 90);
+      
+      ctx.fillStyle = 'white';
+      ctx.font = '16px monospace';
+      ctx.fillText(`Lat: ${location.lat.toFixed(6)}° Lng: ${location.lng.toFixed(6)}°`, 40, canvas.height - 65);
+      ctx.fillText(`${new Date().toLocaleString()}`, 40, canvas.height - 40);
     }
-  }, [webcamRef]);
+
+    const imageSrc = canvas.toDataURL('image/jpeg', 0.9);
+    
+    // Convert base64 to File object
+    fetch(imageSrc)
+      .then(res => res.blob())
+      .then(blob => {
+        const newFile = new File([blob], "capture.jpg", { type: "image/jpeg" });
+        setFile(newFile);
+        setPreview(imageSrc);
+        setCaptureMode('upload'); // Switch back to preview view
+      });
+  }, [webcamRef, location, geocodeData]);
+
+  const handleDataAvailable = useCallback(({ data }) => {
+    if (data.size > 0) {
+      recordedChunksRef.current.push(data);
+    }
+  }, []);
+
+  const startRecording = useCallback(() => {
+    const video = webcamRef.current?.video;
+    if (!video) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+
+    let animationFrameId;
+
+    const drawFrame = () => {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      
+      // Draw Watermark Overlay
+      if (location) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.fillRect(20, canvas.height - 120, 500, 100);
+
+        ctx.fillStyle = '#00d4ff'; // primary-cyan
+        ctx.font = 'bold 18px monospace';
+        ctx.fillText(`GEO-VERIFIED EVIDENCE`, 40, canvas.height - 90);
+        
+        ctx.fillStyle = 'white';
+        ctx.font = '16px monospace';
+        ctx.fillText(`Lat: ${location.lat.toFixed(6)}° Lng: ${location.lng.toFixed(6)}°`, 40, canvas.height - 65);
+        ctx.fillText(`${new Date().toLocaleString()}`, 40, canvas.height - 40);
+      }
+
+      animationFrameId = requestAnimationFrame(drawFrame);
+    };
+
+    drawFrame();
+    webcamRef.current.animationFrameId = animationFrameId;
+
+    const canvasStream = canvas.captureStream(30);
+
+    recordedChunksRef.current = [];
+    setIsRecording(true);
+    mediaRecorderRef.current = new MediaRecorder(canvasStream, {
+      mimeType: "video/webm"
+    });
+    mediaRecorderRef.current.addEventListener("dataavailable", handleDataAvailable);
+    mediaRecorderRef.current.start();
+  }, [webcamRef, handleDataAvailable, location, geocodeData]);
+
+  const stopRecording = useCallback(() => {
+    mediaRecorderRef.current.stop();
+    setIsRecording(false);
+    
+    if (webcamRef.current?.animationFrameId) {
+      cancelAnimationFrame(webcamRef.current.animationFrameId);
+    }
+    
+    mediaRecorderRef.current.onstop = () => {
+      if (recordedChunksRef.current.length) {
+        const blob = new Blob(recordedChunksRef.current, {
+          type: "video/webm"
+        });
+        const newFile = new File([blob], "capture.webm", { type: "video/webm" });
+        setFile(newFile);
+        setPreview(URL.createObjectURL(blob));
+        setCaptureMode('upload');
+      }
+    };
+  }, [mediaRecorderRef]);
 
   const getLocation = useCallback(() => {
     setLocError('');
@@ -149,8 +267,7 @@ const Capture = () => {
     setLoading(true);
     const formData = new FormData();
     formData.append('media', file);
-    formData.append('title', title);
-    formData.append('description', description);
+    formData.append('title', geocodeData ? `Geo-Evidence: ${geocodeData.title}` : `Geo-Evidence: ${new Date().toLocaleString()}`);
     formData.append('category', category);
     formData.append('severity', severity);
     formData.append('visibility', visibility);
@@ -280,14 +397,52 @@ const Capture = () => {
                     </div>
                   )}
 
-                  <div className="absolute bottom-4 left-0 right-0 flex justify-center">
+                  <div className="absolute top-4 right-4 flex gap-2">
                     <button 
-                      type="button" 
-                      onClick={captureFromCamera}
-                      className="w-16 h-16 rounded-full border-4 border-white/50 bg-white hover:bg-gray-200 hover:scale-105 transition-all shadow-[0_0_20px_rgba(255,255,255,0.3)] flex items-center justify-center group"
+                      type="button"
+                      onClick={() => setCameraMode('photo')}
+                      className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${cameraMode === 'photo' ? 'bg-primary-cyan text-black shadow-[0_0_10px_rgba(0,212,255,0.5)]' : 'bg-black/60 text-white backdrop-blur-md border border-white/20'}`}
                     >
-                      <div className="w-12 h-12 rounded-full border border-gray-400 group-hover:border-gray-500"></div>
+                      PHOTO
                     </button>
+                    <button 
+                      type="button"
+                      onClick={() => setCameraMode('video')}
+                      className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${cameraMode === 'video' ? 'bg-danger-red text-white shadow-[0_0_10px_rgba(255,0,0,0.5)]' : 'bg-black/60 text-white backdrop-blur-md border border-white/20'}`}
+                    >
+                      VIDEO
+                    </button>
+                  </div>
+                  
+                  {isRecording && (
+                    <div className="absolute top-16 right-4 flex items-center gap-2 text-danger-red font-bold animate-pulse bg-black/50 px-3 py-1 rounded-full backdrop-blur-sm">
+                      <div className="w-2.5 h-2.5 rounded-full bg-danger-red"></div>
+                      REC
+                    </div>
+                  )}
+
+                  <div className="absolute bottom-4 left-0 right-0 flex justify-center">
+                    {cameraMode === 'photo' ? (
+                      <button 
+                        type="button" 
+                        onClick={captureFromCamera}
+                        className="w-16 h-16 rounded-full border-4 border-white/50 bg-white hover:bg-gray-200 hover:scale-105 transition-all shadow-[0_0_20px_rgba(255,255,255,0.3)] flex items-center justify-center group"
+                      >
+                        <div className="w-12 h-12 rounded-full border border-gray-400 group-hover:border-gray-500"></div>
+                      </button>
+                    ) : (
+                      <button 
+                        type="button" 
+                        onClick={isRecording ? stopRecording : startRecording}
+                        className={`w-16 h-16 rounded-full border-4 transition-all flex items-center justify-center group hover:scale-105 ${isRecording ? 'border-danger-red/50 bg-white/20' : 'border-danger-red/50 bg-danger-red shadow-[0_0_20px_rgba(255,0,0,0.3)]'}`}
+                      >
+                        {isRecording ? (
+                          <div className="w-6 h-6 rounded-sm bg-danger-red"></div>
+                        ) : (
+                          <div className="w-12 h-12 rounded-full border border-red-800"></div>
+                        )}
+                      </button>
+                    )}
                   </div>
                   
                   {cameraPermission === false && (
@@ -395,21 +550,17 @@ const Capture = () => {
             </div>
             
             <div className="space-y-5">
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Subject / Title *</label>
-                <input required value={title} onChange={e => setTitle(e.target.value)} className="input-field" placeholder="e.g. Collision at Main St Intersection" />
-              </div>
-              
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Description / Notes</label>
-                <textarea rows="3" value={description} onChange={e => setDescription(e.target.value)} className="input-field" placeholder="Detailed objective observation..."></textarea>
-              </div>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Classification</label>
                   <select value={category} onChange={e => setCategory(e.target.value)} className="input-field">
-                    {['Road Accident', 'Road Damage', 'Fire', 'Flood', 'Unsafe Area', 'Field Inspection', 'Garbage Issue', 'Traffic Issue', 'Personal Safety', 'Other'].map(c => <option key={c} value={c}>{c}</option>)}
+                    <optgroup label="Casual & Events">
+                      {['Casual', 'College', 'Event'].map(c => <option key={c} value={c}>{c}</option>)}
+                    </optgroup>
+                    <optgroup label="Incidents & Evidence">
+                      {['Road Accident', 'Road Damage', 'Fire', 'Flood', 'Unsafe Area', 'Field Inspection', 'Garbage Issue', 'Traffic Issue', 'Personal Safety', 'Other'].map(c => <option key={c} value={c}>{c}</option>)}
+                    </optgroup>
                   </select>
                 </div>
                 <div>

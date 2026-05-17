@@ -26,11 +26,14 @@ const Navbar = ({ user, setUser }) => {
 
   if (user) {
     navLinks.unshift({ name: 'GeoVault', path: '/vault' });
+    navLinks.unshift({ name: 'Dashboard', path: '/dashboard' });
     navLinks.unshift({ name: 'Capture', path: '/capture' });
     if (user.role === 'admin') {
       navLinks.push({ name: 'Admin', path: '/admin' });
     }
   }
+  
+  navLinks.push({ name: 'Pricing', path: '/pricing' });
 
   const isActive = (path) => location.pathname === path;
 

@@ -19,6 +19,9 @@ import Gallery from './pages/Gallery';
 import Report from './pages/Report';
 import AdminDashboard from './pages/AdminDashboard';
 import MobileSimulator from './pages/MobileSimulator';
+import Dashboard from './pages/Dashboard';
+import Pricing from './pages/Pricing';
+import PaymentSuccess from './pages/PaymentSuccess';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -54,7 +57,10 @@ function App() {
           <Route path="/map" element={<PublicMap />} />
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/mobile" element={<MobileSimulator />} />
+          <Route path="/pricing" element={<Pricing />} />
           
+          <Route path="/dashboard" element={<ProtectedRoute user={user}><Dashboard user={user} /></ProtectedRoute>} />
+          <Route path="/payment-success" element={<ProtectedRoute user={user}><PaymentSuccess /></ProtectedRoute>} />
           <Route path="/capture" element={<ProtectedRoute user={user}><Capture /></ProtectedRoute>} />
           <Route path="/vault" element={<ProtectedRoute user={user}><Vault /></ProtectedRoute>} />
           <Route path="/evidence/:id" element={<ProtectedRoute user={user}><EvidenceDetails user={user} /></ProtectedRoute>} />

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import { Link } from 'react-router-dom';
+import MarkerClusterGroup from 'react-leaflet-cluster';
 import { getPublicEvidence } from '../api';
 import SeverityBadge from '../components/SeverityBadge';
 import GlassCard from '../components/GlassCard';
@@ -183,41 +184,43 @@ const PublicMap = () => {
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
             url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
           />
-          {filteredList.map(ev => {
-            const loc = getAdjustedLocation(ev);
-            if (!loc) return null;
-            return (
-              <Marker 
-                key={ev._id} 
-                position={loc} 
-                icon={icons[ev.severity] || icons.Default}
-                ref={(m) => { if(m) markerRefs.current[ev._id] = m; }}
-              >
-                <Popup className="custom-popup">
-                  <div className="p-0 w-56">
-                    <div className="relative">
-                      <img src={ev.mediaType === 'video' ? 'https://via.placeholder.com/300x150/111827/00d4ff?text=Video+Capsule' : ev.mediaUrl} alt="Thumbnail" className="w-full h-32 object-cover bg-gray-900" />
-                      <div className="absolute top-2 right-2">
-                        <SeverityBadge severity={ev.severity} />
+          <MarkerClusterGroup chunkedLoading maxClusterRadius={40} showCoverageOnHover={false}>
+            {filteredList.map(ev => {
+              const loc = getAdjustedLocation(ev);
+              if (!loc) return null;
+              return (
+                <Marker 
+                  key={ev._id} 
+                  position={loc} 
+                  icon={icons[ev.severity] || icons.Default}
+                  ref={(m) => { if(m) markerRefs.current[ev._id] = m; }}
+                >
+                  <Popup className="custom-popup">
+                    <div className="p-0 w-56">
+                      <div className="relative">
+                        <img src={ev.mediaType === 'video' ? 'https://via.placeholder.com/300x150/111827/00d4ff?text=Video+Capsule' : ev.mediaUrl} alt="Thumbnail" className="w-full h-32 object-cover bg-gray-900" />
+                        <div className="absolute top-2 right-2">
+                          <SeverityBadge severity={ev.severity} />
+                        </div>
+                      </div>
+                      <div className="p-3 bg-gray-900 border border-gray-700">
+                        <h4 className="font-bold text-sm mb-2 line-clamp-2 text-white" title={ev.title}>{ev.title}</h4>
+                        
+                        <div className="flex justify-between items-center mb-3 text-xs border-b border-gray-800 pb-2">
+                          <span className="text-gray-400">Integrity:</span>
+                          <span className="text-primary-cyan font-mono font-bold">{ev.proofScore}/100</span>
+                        </div>
+                        
+                        <Link to={`/evidence/${ev._id}`} className="block text-center text-xs font-bold bg-primary-cyan/10 hover:bg-primary-cyan/20 text-primary-cyan border border-primary-cyan/30 py-2 rounded transition-colors w-full uppercase tracking-wide">
+                          View Details
+                        </Link>
                       </div>
                     </div>
-                    <div className="p-3 bg-gray-900 border border-gray-700">
-                      <h4 className="font-bold text-sm mb-2 line-clamp-2 text-white" title={ev.title}>{ev.title}</h4>
-                      
-                      <div className="flex justify-between items-center mb-3 text-xs border-b border-gray-800 pb-2">
-                        <span className="text-gray-400">Integrity:</span>
-                        <span className="text-primary-cyan font-mono font-bold">{ev.proofScore}/100</span>
-                      </div>
-                      
-                      <Link to={`/evidence/${ev._id}`} className="block text-center text-xs font-bold bg-primary-cyan/10 hover:bg-primary-cyan/20 text-primary-cyan border border-primary-cyan/30 py-2 rounded transition-colors w-full uppercase tracking-wide">
-                        View Details
-                      </Link>
-                    </div>
-                  </div>
-                </Popup>
-              </Marker>
-            );
-          })}
+                  </Popup>
+                </Marker>
+              );
+            })}
+          </MarkerClusterGroup>
         </MapContainer>
         
         {/* Map Overlay Decorators */}

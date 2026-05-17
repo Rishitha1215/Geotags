@@ -9,18 +9,10 @@ const {
 const { protect } = require('../middleware/authMiddleware');
 const { admin } = require('../middleware/adminMiddleware');
 
-const storage = multer.diskStorage({
-  destination(req, file, cb) {
-    cb(null, 'uploads/');
-  },
-  filename(req, file, cb) {
-    cb(null, `${req.user._id}-${Date.now()}${path.extname(file.originalname)}`);
-  }
-});
-const upload = multer({ storage, limits: { fileSize: 100 * 1024 * 1024 } }); // 100MB
+const { uploadCloud } = require('../config/cloudinary');
 
 router.get('/public', getPublicEvidence);
-router.post('/upload', protect, upload.single('media'), uploadEvidence);
+router.post('/upload', protect, uploadCloud.single('media'), uploadEvidence);
 router.get('/my-vault', protect, getMyVault);
 router.get('/:id', protect, getEvidenceById);
 router.put('/:id/visibility', protect, updateVisibility);

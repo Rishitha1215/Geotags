@@ -2,6 +2,8 @@ const Evidence = require('../models/Evidence');
 const { generateEvidenceId, generateReportId } = require('../utils/generateEvidenceId');
 const generateHash = require('../utils/generateHash');
 const calculateProofScore = require('../utils/calculateProofScore');
+const { analyzeEvidenceWithAI } = require('../utils/aiVerification');
+const { processVideo } = require('../utils/videoProcessor');
 
 const uploadEvidence = async (req, res) => {
   try {
@@ -22,10 +24,10 @@ const uploadEvidence = async (req, res) => {
       userId: req.user._id,
       title,
       description,
-      mediaUrl: `/uploads/${req.file.filename}`,
+      mediaUrl: req.file.filename ? `/uploads/${req.file.filename}` : (req.file.path || req.file.url),
       mediaType,
       originalFileName: req.file.originalname,
-      fileSize: req.file.size,
+      fileSize: req.file.size || 0,
       latitude: lat || null,
       longitude: lng || null,
       address,
@@ -40,8 +42,14 @@ const uploadEvidence = async (req, res) => {
       visibility: visibility || 'private',
       locationPrivacy: locationPrivacy || 'exact',
       status: 'Private',
+      aiAnalysis: mediaType === 'photo' ? await analyzeEvidenceWithAI(title, description, tags ? JSON.parse(tags) : [], category, req.file.path) : null,
       accessLog: [{ action: 'Proof Capsule Created', timestamp: capturedAt }]
     });
+
+    if (mediaType === 'video') {
+       // Mock asynchronous video processing
+       processVideo(req.file.path).catch(err => console.error("Video processing error:", err));
+    }
 
     res.status(201).json(evidence);
   } catch (error) {

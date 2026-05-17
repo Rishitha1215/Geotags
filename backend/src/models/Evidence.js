@@ -32,6 +32,13 @@ const evidenceSchema = new mongoose.Schema({
   deviceTelemetry: { type: Object },
   blockchainAttestation: { type: Boolean, default: false },
   witnessAudioUrl: { type: String },
+  aiAnalysis: {
+    isConsistent: { type: Boolean },
+    confidenceScore: { type: Number },
+    summary: { type: String },
+    tamperingDetected: { type: Boolean },
+    notes: { type: String }
+  },
   accessLog: [accessLogSchema]
 }, { timestamps: true });
 

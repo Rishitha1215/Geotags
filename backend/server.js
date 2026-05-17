@@ -16,6 +16,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/api/auth', require('./src/routes/authRoutes'));
 app.use('/api/evidence', require('./src/routes/evidenceRoutes'));
 app.use('/api/admin', require('./src/routes/adminRoutes'));
+app.use('/api/payments', require('./src/routes/paymentRoutes'));
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
